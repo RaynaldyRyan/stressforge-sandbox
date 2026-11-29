@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stressforge Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0e1d; color: #e8ecff; font-family: "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  #app { width: 1280px; height: 720px; margin: 0 auto; display: flex; flex-direction: column; background: #10142b; }
+  #topbar { height: 58px; display: flex; align-items: center; gap: 18px; padding: 0 16px; background: linear-gradient(90deg, #1a1f45, #2a1450); border-bottom: 3px solid #ffb020; }
+  #title { font-size: 30px; font-weight: 900; letter-spacing: 1px; color: #ffd75e; text-shadow: 0 2px 0 #7a4b00; white-space: nowrap; }
+  #subtitle { font-size: 13px; color: #aeb8ff; white-space: nowrap; }
+  #hud { margin-left: auto; display: flex; gap: 10px; }
+  .stat { background: #0d1030; border: 2px solid #3d47a8; border-radius: 8px; padding: 3px 10px; text-align: center; min-width: 92px; }
+  .stat .label { font-size: 10px; letter-spacing: 1px; color: #8fa0ff; text-transform: uppercase; }
+  .stat .value { font-size: 19px; font-weight: 800; color: #ffffff; line-height: 1.05; }
+  #toolbar { height: 56px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #151a3d; border-bottom: 2px solid #2c357a; }
+  .tool { font-size: 16px; font-weight: 800; color: #dfe6ff; background: #232a63; border: 2px solid #4653c4; border-radius: 9px; padding: 7px 13px; cursor: pointer; }
+  .tool:hover { background: #2e3890; }
+  .tool.active { background: #ffb020; border-color: #ffe08a; color: #241a00; }
+  .tool.run { background: #0f7a4d; border-color: #37e0a0; color: #eafff5; }
+  .tool.run.paused { background: #8a2b2b; border-color: #ff7a7a; }
+  .sep { width: 2px; height: 34px; background: #39438f; margin: 0 3px; }
+  .chal { font-size: 14px; font-weight: 700; color: #cdd6ff; background: #1b2150; border: 2px solid #39438f; border-radius: 9px; padding: 7px 10px; cursor: pointer; }
+  .chal.active { border-color: #ffd75e; color: #ffd75e; }
+  #stage { position: relative; flex: 1; }
+  canvas { display: block; width: 1280px; height: 556px; background: #141a3d; cursor: crosshair; }
+  #result { position: absolute; right: 26px; top: 22px; width: 300px; background: rgba(10, 12, 34, 0.94); border: 3px solid #ffb020; border-radius: 14px; padding: 16px 18px; display: none; box-shadow: 0 8px 30px rgba(0,0,0,0.55); }
+  #result.show { display: block; }
+  #result h2 { font-size: 15px; letter-spacing: 2px; color: #8fa0ff; text-transform: uppercase; }
+  #grade { font-size: 74px; font-weight: 900; color: #ffd75e; line-height: 1; float: right; text-shadow: 0 3px 0 #7a4b00; }
+  #result p { font-size: 16px; margin: 5px 0; color: #eef1ff; }
+  #result .hint { font-size: 13px; color: #aeb8ff; margin-top: 9px; }
+  #banner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-size: 24px; font-weight: 900; letter-spacing: 1px; color: #ffffff; background: rgba(138, 20, 20, 0.88); border: 2px solid #ff8a8a; border-radius: 10px; padding: 6px 18px; display: none; }
+  #banner.show { display: block; }
+  #banner.success { background: rgba(15, 122, 77, 0.9); border-color: #37e0a0; }
+  #footer { height: 50px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #10142b; border-top: 2px solid #2c357a; font-size: 14px; color: #aeb8ff; }
+  #footer b { color: #ffd75e; }
+  #msg { margin-left: auto; font-size: 15px; font-weight: 700; color: #7df0c0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="title">STRESSFORGE SANDBOX</div>
+    <div id="subtitle">build it &middot; load it &middot; watch it break</div>
+    <div id="hud">
+      <div class="stat"><div class="label">Mass Budget</div><div class="value" id="hud-budget">0 / 1200</div></div>
+      <div class="stat"><div class="label">Load Held</div><div class="value" id="hud-load">0 kg</div></div>
+      <div class="stat"><div class="label">Survived</div><div class="value" id="hud-time">0.0 s</div></div>
+      <div class="stat"><div class="label">Grade</div><div class="value" id="hud-grade">-</div></div>
+    </div>
+  </div>
+  <div id="toolbar">
+    <button class="tool" id="tool-beam">Beam [B]</button>
+    <button class="tool" id="tool-plate">Plate [P]</button>
+    <button class="tool" id="tool-wheel">Wheel [W]</button>
+    <button class="tool" id="tool-thruster">Thruster [T]</button>
+    <button class="tool" id="tool-ball">Ball [V]</button>
+    <button class="tool" id="tool-erase">Erase [E]</button>
+    <div class="sep"></div>
+    <button class="tool run paused" id="btn-run">RUN [Space]</button>
+    <button class="tool" id="btn-slow">Slow-Mo [S]</button>
+    <button class="tool" id="btn-reset">Reset [R]</button>
+    <div class="sep"></div>
+    <button class="chal" id="chal-1">1 Bridge Load</button>
+    <button class="chal" id="chal-2">2 Wrecking Ball</button>
+    <button class="chal" id="chal-3">3 Rocket Sled</button>
+  </div>
+  <div id="stage">
+    <canvas id="game" width="1280" height="556"></canvas>
+    <div id="banner">STRUCTURE FAILED</div>
+    <div id="result">
+      <h2>Load Test Result</h2>
+      <div id="grade">B</div>
+      <p id="res-load">Load held: 0 kg</p>
+      <p id="res-time">Survived: 0.0 s</p>
+      <p id="res-breaks">Joints broken: 0</p>
+      <p id="res-mass">Mass used: 0 / 1200</p>
+      <p class="hint">Press R to rebuild, or pick a challenge above.</p>
+    </div>
+  </div>
+  <div id="footer">
+    <span><b>Drag</b> to build &middot; <b>Space</b> run/pause &middot; <b>B P W T</b> tools &middot; <b>S</b> slow-mo &middot; <b>R</b> reset &middot; <b>1 2 3</b> challenges</span>
+    <span id="msg">Build mode: drag on the grid to place a beam.</span>
+  </div>
+</div>
+<script src="src/physics.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
